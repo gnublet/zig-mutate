@@ -50,11 +50,32 @@ pub const MutantResult = struct {
     file: []const u8, // owned (relative to project_dir)
     label: []const u8, // owned
     line: usize,
+    byte_start: usize, // offset of the mutation site in the file source
+    byte_end: usize,
+    replacement: []const u8, // owned; the spliced-in text
     classification: Classification,
+
+    fn deinit(r: MutantResult, gpa: std.mem.Allocator) void {
+        gpa.free(r.file);
+        gpa.free(r.label);
+        gpa.free(r.replacement);
+    }
+};
+
+/// Pristine source of a mutated file, retained so reports can show code context.
+pub const FileSource = struct {
+    file: []const u8, // owned (relative to project_dir)
+    source: []const u8, // owned
+
+    fn deinit(s: FileSource, gpa: std.mem.Allocator) void {
+        gpa.free(s.file);
+        gpa.free(s.source);
+    }
 };
 
 pub const Summary = struct {
     results: []MutantResult, // owned
+    sources: []FileSource = &.{}, // owned; one per mutated file (for reports)
     killed: usize = 0,
     survived: usize = 0,
     timeout: usize = 0,
@@ -75,11 +96,10 @@ pub const Summary = struct {
     }
 
     pub fn deinit(s: *Summary, gpa: std.mem.Allocator) void {
-        for (s.results) |r| {
-            gpa.free(r.file);
-            gpa.free(r.label);
-        }
+        for (s.results) |r| r.deinit(gpa);
         gpa.free(s.results);
+        for (s.sources) |src| src.deinit(gpa);
+        gpa.free(s.sources);
     }
 };
 
@@ -195,10 +215,7 @@ pub fn run(gpa: std.mem.Allocator, io: std.Io, opts: Options) !Summary {
     defer gpa.free(worker_results);
     for (worker_results) |*wr| wr.* = .empty;
     defer for (worker_results) |*wr| {
-        for (wr.items) |r| {
-            gpa.free(r.file);
-            gpa.free(r.label);
-        }
+        for (wr.items) |r| r.deinit(gpa);
         wr.deinit(gpa);
     };
 
@@ -229,8 +246,25 @@ pub fn run(gpa: std.mem.Allocator, io: std.Io, opts: Options) !Summary {
 
     // 5. Merge per-worker results, sort, tally.
     var summary = try assemble(gpa, worker_results, worker_count);
+    errdefer summary.deinit(gpa);
     summary.suppressed = suppressed;
+    summary.sources = try collectSources(gpa, files.items);
     return summary;
+}
+
+/// Retain each mutated file's pristine source so reports can render code context.
+fn collectSources(gpa: std.mem.Allocator, files: []const FileWork) ![]FileSource {
+    var list: std.ArrayList(FileSource) = .empty;
+    errdefer {
+        for (list.items) |s| s.deinit(gpa);
+        list.deinit(gpa);
+    }
+    for (files) |fw| {
+        const file = try gpa.dupe(u8, fw.target_rel);
+        errdefer gpa.free(file);
+        try list.append(gpa, .{ .file = file, .source = try gpa.dupe(u8, fw.source) });
+    }
+    return list.toOwnedSlice(gpa);
 }
 
 fn worker(pool: *Pool, id: usize) void {
@@ -279,10 +313,17 @@ fn processJob(
         break :blk classify(r);
     };
 
+    const file_copy = try gpa.dupe(u8, fw.target_rel);
+    errdefer gpa.free(file_copy);
+    const label_copy = try gpa.dupe(u8, m.label);
+    errdefer gpa.free(label_copy);
     try list.append(gpa, .{
-        .file = try gpa.dupe(u8, fw.target_rel),
-        .label = try gpa.dupe(u8, m.label),
+        .file = file_copy,
+        .label = label_copy,
         .line = m.line,
+        .byte_start = m.byte_start,
+        .byte_end = m.byte_end,
+        .replacement = try gpa.dupe(u8, m.replacement),
         .classification = cls,
     });
 
@@ -299,10 +340,7 @@ fn assemble(
 ) !Summary {
     var all: std.ArrayList(MutantResult) = .empty;
     errdefer {
-        for (all.items) |r| {
-            gpa.free(r.file);
-            gpa.free(r.label);
-        }
+        for (all.items) |r| r.deinit(gpa);
         all.deinit(gpa);
     }
     for (worker_results) |*wr| {

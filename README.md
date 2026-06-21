@@ -38,8 +38,9 @@ The design notes, market analysis, and phase-by-phase findings live in [`design/
 - **Skips noise**: never mutates inside `test {}` / `comptime {}` blocks; drops mutants
   that don't compile (excluded from the score, not counted as caught).
 - **Parallel**: runs mutants across N independent workspaces (`-j N`, default = CPU count).
-- **CI-ready reporting**: terminal (with per-file breakdown), JSON, HTML, and GitHub
-  Actions annotations; a `--fail-under` score gate.
+- **CI-ready reporting**: terminal (with per-file breakdown), JSON, an interactive
+  dark-themed HTML report (code view with clickable mutation markers, à la Stryker), and
+  GitHub Actions annotations; a `--fail-under` score gate.
 - **Config file**: `.zig-mutate.zon` for excludes and equivalent-mutant suppression.
 - **Usable as a CLI, a `zig build` step, or a library.**
 
@@ -174,6 +175,55 @@ A **surviving** mutant means a test gap:
 ```
   src/calc.zig:4    arith:+ -> -         SURVIVED   ← double(0) only ever tests 0
 ```
+
+### Generating reports (HTML / JSON)
+
+Add `--html PATH` to write a self-contained, color-coded HTML report (open it in any
+browser), and/or `--json PATH` for a machine-readable one. Both can be combined with the
+terminal output and with each other:
+
+```sh
+# Mutation-test ./src and write an HTML report
+zig-mutate run . src --html mutation-report.html
+
+# HTML + JSON together
+zig-mutate run . src --html mutation-report.html --json mutation-report.json
+
+# macOS: open it straight after the run
+zig-mutate run . src --html /tmp/report.html && open /tmp/report.html
+```
+
+Try it on the bundled [`sample/`](sample/) project (from the repo root, after `zig build`):
+
+```sh
+zig build                                              # build ./zig-out/bin/zig-mutate
+./zig-out/bin/zig-mutate run sample src --html sample-report.html
+open sample-report.html                                # macOS (or just open it in a browser)
+```
+
+That `sample/` run scores 100%, so every row is green. To see what **surviving** mutants
+look like (red rows), point it at the deliberately under-tested fixture instead:
+
+```sh
+./zig-out/bin/zig-mutate run sample_gap src --html sample_gap-report.html
+```
+
+Pre-generated copies of both are checked in under [`examples/`](examples/) —
+[`examples/sample-report.html`](examples/sample-report.html) (100%, all green) and
+[`examples/sample_gap-report.html`](examples/sample_gap-report.html) (survivors in red).
+
+The HTML report is an interactive single-page view (inspired by Stryker's), dark-themed
+and self-contained — no external assets, so you can commit it or upload it as a CI
+artifact:
+
+- **File navigator** sidebar — switch between every tested file; each shows its score, a
+  progress bar, and a survivor count.
+- **Source view with inline markers** — a colored dot (●) sits at the *exact column*
+  where each mutation happens, not just the line, so you can see precisely what was
+  changed. Color = result (green killed, red survived, yellow timeout, grey no-compile);
+  multiple mutants at one spot merge into a single marker tinted by the worst result.
+- **Click a marker** to pop up every mutation at that point — its operator, the
+  `original → replacement` diff, and whether it was killed or survived.
 
 ### Exit codes
 

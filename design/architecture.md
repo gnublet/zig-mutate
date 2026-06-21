@@ -88,7 +88,11 @@ so a single `FileIterator` groups per file for all formats.
 - **Terminal** (default) — mutant list + per-file score breakdown, on **stderr**.
 - **`--json PATH`** — machine-readable: totals, per-file stats, per-mutant
   `{line, operator, result}` (result = `@tagName` of the classification).
-- **`--html PATH`** — self-contained, color-coded, escaped.
+- **`--html PATH`** — interactive single-page report (Stryker-style): dark theme, file
+  navigator, source view with a clickable marker at each mutation's exact column, and
+  popups showing the `original → replacement` diff + result. Self-contained: the runner
+  retains each mutated file's source (`Summary.sources`) and emits it plus per-mutant
+  `{line, col, orig, repl, status}` as embedded JSON that client JS renders.
 - **`--github`** — `::warning file=…,line=…::` per survivor, on **stdout** (where Actions
   reads workflow commands). Kept off stderr so the report can't corrupt them.
 - **`--fail-under PCT`** — CI gate on score; default gate fails on any survivor.

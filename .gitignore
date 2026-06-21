@@ -5,9 +5,14 @@ zig-out/
 # zig-mutate working copies (created per run, normally cleaned up on exit)
 .zig-mutate-work*/
 
-# Generated reports (default example outputs)
+# Generated reports (e.g. from the README examples), but keep the curated
+# ones under examples/.
 *.mutation.json
 mutation.json
+*-report.html
+*-report.json
+!examples/*-report.html
+!examples/*-report.json
 
 # Claude Code local settings
 .claude/settings.local.json
