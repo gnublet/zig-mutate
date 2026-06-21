@@ -1,0 +1,26 @@
+// Example zig-mutate configuration.
+// Copy to `<project>/.zig-mutate.zon` (auto-loaded) or pass with `--config PATH`.
+// CLI flags (-j, --fail-under) override these values.
+.{
+    // Parallel workers; 0 = auto (CPU count, capped).
+    .workers = 0,
+
+    // Per-mutant timeout = baseline test time × this factor.
+    .timeout_factor = 5,
+
+    // CI gate: fail when mutation score% < this. Omit to gate on any survivor.
+    .fail_under = 80.0,
+
+    // Files to skip (globs, relative to the project dir). `*` is a wildcard.
+    .exclude = .{
+        "src/generated/*",
+        "*.gen.zig",
+    },
+
+    // Equivalent mutants: compile + pass but are semantically identical to the
+    // original. Mark them here (file relative to project dir, line, exact
+    // operator label from the report) to exclude them from the run and score.
+    .suppress = .{
+        .{ .file = "src/math.zig", .line = 42, .operator = "arith:+ -> -" },
+    },
+}

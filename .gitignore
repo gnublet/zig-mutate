@@ -1,0 +1,16 @@
+# Zig build artifacts
+.zig-cache/
+zig-out/
+
+# zig-mutate working copies (created per run, normally cleaned up on exit)
+.zig-mutate-work*/
+
+# Generated reports (default example outputs)
+*.mutation.json
+mutation.json
+
+# Claude Code local settings
+.claude/settings.local.json
+
+# macOS
+.DS_Store

@@ -1,0 +1,7 @@
+.{
+    .name = .sample_gap,
+    .version = "0.0.0",
+    .fingerprint = 0xce9b78dc01b2b85d,
+    .minimum_zig_version = "0.16.0",
+    .paths = .{ "build.zig", "build.zig.zon", "src" },
+}
