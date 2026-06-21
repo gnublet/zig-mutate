@@ -319,18 +319,6 @@ test gap that produces survivors — handy for seeing the tool flag a real probl
 
 ---
 
-## Status & roadmap
-
-Phases 0–5 are complete: spike → MVP → integration → performance (parallelism) →
-reporting/CI → packaging. Deferred (need external sources, documented in
-[`design/roadmap.md`](design/roadmap.md)):
-
-- **Coverage-guided selection** — only mutate executed lines (needs kcov; fragile on macOS).
-- **Changed-lines mode** — only mutate a PR diff (needs git).
-
-Zig is pre-1.0, so `std.zig.Ast` is the main churn risk; all stdlib-AST contact is kept in
-`mutate.zig` to localize it.
-
 ## License
 
-MIT.
+MIT
